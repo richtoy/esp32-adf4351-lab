@@ -51,3 +51,4 @@ input.wide{width:100%;max-width:520px}
 table.regs td{padding:4px 8px}table.regs td:last-child{text-align:left}
 details{margin-top:8px}
 ul.why{margin:6px 0;padding-left:18px}ul.why li{margin:4px 0}ul.why b{color:var(--fg)}
+#toneInfo,#sweepInfo,#hopBand{white-space:pre-line}
