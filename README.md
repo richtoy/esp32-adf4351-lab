@@ -14,14 +14,34 @@ What it can do:
 - **Frequency hopping**: up to 64 channels in a seeded pseudo-random order.
 - **Stepped sweeps and chirps**: linear or log, saw-tooth or triangle.
 - **PLL lab**: reference, doubler, R counter, modulus, charge pump, integer-N vs
-  fractional-N, low-spur mode, mute-till-lock and MUXOUT. It shows the full
+  fractional-N, low-spur mode, mute-till-lock, fast VCO band select and MUXOUT. It shows the full
   INT/FRAC/MOD maths and all six registers live, and includes a **lock-time test**
   timed from the LD pin.
 
 It uses the same Wi-Fi setup as SigGen: a hotspot with captive portal, or it joins
 your network as **http://adflab.local**.
 
-Status: compiles cleanly (RAM 16 %, flash 60 %). Not yet tested on hardware.
+Status: tested on hardware with a HackRF and RF Analyzer's LAB mode (December 2026).
+Every mode works; 2-FSK, 4-FSK, OOK, 4-ASK frames and Morse decode cleanly.
+
+## Using the web page
+
+- Each tab's **Start** button turns green ("● Sending", "● Hopping"…) while that
+  mode is on the air. **Stop** turns the RF off.
+- **Data:** clicking 2-FSK / 4-FSK / OOK / 4-ASK sets the payload to
+  "<type> HELLO FROM ADF LAB" and starts at once, so the receiver shows which
+  modulation it decoded.
+- **Morse and Data:** typing in the text box stops the transmission; press
+  **Enter** to start again from the first character.
+- **Firmware update:** the Upload button shows progress, ignores further clicks
+  until the update is finished, and turns green until the board is back online.
+
+## RF Analyzer link
+
+`GET http://adflab.local/api/rf` returns the transmitter's settings, PLL solution
+and live status as JSON. RF Analyzer's LAB mode (Windows version in
+[richtoy/RFAnalyzer](https://github.com/richtoy/RFAnalyzer), `windows/`) polls it
+to follow the transmitter and to check each decoded frame against what was sent.
 
 ## ⚠ Protect the HackRF
 
@@ -108,11 +128,15 @@ Between frames the RF is off for the frame gap, unless you untick that option.
 4. **Phase noise.** Set the charge pump to its minimum, then maximum. Compare the
    "skirt" around the carrier, and try low-spur (dither) mode.
 5. **Settling.** Run the lock-time test for a 1 MHz step and for a 100 MHz step.
-   Then raise the FSK baud rate until the symbols smear.
+   Every R0 write re-runs VCO band selection, so even a tiny step loses lock
+   (measured: about 154 µs normally, 51–107 µs with fast band select). Each FSK
+   symbol therefore shows a short glitch in RF Analyzer's frequency trace. Raise
+   the baud rate until the symbols smear.
 6. **Hopping.** Watch the hops on the waterfall, then tick *Mute till lock* to
    hide the re-settling transients.
-7. **Phase-detector inputs.** Set R to 25 (1 MHz PFD) and MUXOUT to *R counter*,
-   then *N divider*: both count about 1 MHz when locked.
+7. **Phase-detector inputs.** Set R to 25 (1 MHz PFD) and MUXOUT to *R counter*:
+   it counts about 1 MHz (measured 999.86 kHz). *N divider* output disturbs the
+   loop at low PFD and its pulses are too short for the ESP32 to count.
 8. **Bandwidth.** Compare OOK and FSK at the same baud rate, and work out Carson's
    rule from the page's estimate.
 
@@ -123,9 +147,9 @@ Between frames the RF is off for the frame gap, unless you untick that option.
 | `include/config.h` | Pins, network names |
 | `include/State.h` | All settings (`RfState`), autosaved |
 | `src/ADF4351.*` | Register maths and SPI (signal chain in the header comment) |
-| `src/RfEngine.*` | Modes, timing, lock-time test, MUXOUT counter |
+| `src/RfEngine.*` | Modes, timing, lock-time test, MUXOUT counter. The symbol task runs at high priority on core 1 and never drops a timer tick: at low priority, Wi-Fi activity caused up to 4.5 ms of symbol jitter and lost symbols |
 | `src/NetManager.*` | Wi-Fi / hotspot / captive portal (from SigGen) |
-| `src/WebUI.*` | HTTP + WebSocket protocol |
+| `src/WebUI.*` | HTTP + WebSocket protocol, `/api/rf`, OTA |
 | `src/Display.*` | T-Display screens and buttons |
 | `web/` | Browser UI (embedded at build time) |
 
