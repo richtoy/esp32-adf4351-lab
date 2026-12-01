@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADF Lab</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">ADF Lab <span class="sub">ADF4351 · ESP32</span></div>
+  <div class="hdr-right">
+    <span id="netInfo"></span>
+    <span id="lockPill" class="pill bad">no lock</span>
+    <span id="rfPill" class="pill bad">RF off</span>
+    <span id="conn" class="pill bad">offline</span>
+  </div>
+</header>
+
+<!-- ============ Hotspot landing / Wi-Fi setup ============ -->
+<div id="portal" class="overlay hidden">
+  <div class="card portal-card">
+    <h2>Connected to the ADF Lab hotspot</h2>
+    <div id="portalChoice">
+      <p>How would you like to control the ADF Lab?</p>
+      <button class="big" id="btnStayAp">Control it from this device<br><small>stay on the hotspot</small></button>
+      <button class="big alt" id="btnJoinWifi">Connect ADF Lab to my Wi-Fi<br><small>control it from any device on your network</small></button>
+    </div>
+    <div id="wifiPanel" class="hidden">
+      <div class="row between"><h3>Choose a network</h3><button id="btnRescan" class="small">Rescan</button></div>
+      <ul id="netList" class="netlist"><li class="muted">Scanning…</li></ul>
+      <label>Network <input id="wSsid" placeholder="SSID"></label>
+      <label>Password <input id="wPass" type="password" placeholder="password"></label>
+      <label class="inline"><input type="checkbox" id="wShow"> show password</label>
+      <div class="row"><button id="btnConnect">Connect</button><button id="btnWifiBack" class="ghost">Back</button></div>
+      <div id="wifiMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<nav id="tabs">
+  <button data-tab="carrier" class="active">Carrier</button>
+  <button data-tab="morse">Morse</button>
+  <button data-tab="data">Data</button>
+  <button data-tab="hop">Hopping</button>
+  <button data-tab="sweep">Sweep</button>
+  <button data-tab="pll">PLL lab</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+
+<main>
+<div class="card warnbar">⚠ Connect to the HackRF by coax through <b>30–40 dB</b> of attenuation (HackRF maximum input −5 dBm). No antennas.</div>
+
+<!-- ============ Carrier ============ -->
+<section id="tab-carrier" class="tab active">
+  <div class="card">
+    <div class="freqdisp" id="freqDisp" title="Scroll or use the buttons to tune">—</div>
+    <div class="muted center" id="freqSub"></div>
+    <div class="row center wrap">
+      <input id="fIn" type="number" step="any" min="35" value="433.92">
+      <select id="fUnit"><option value="1000">kHz</option><option value="1000000" selected>MHz</option><option value="1000000000">GHz</option></select>
+      <button id="fSet">Set</button>
+    </div>
+    <div class="row center wrap">
+      <span class="muted">Step</span>
+      <select id="fStep">
+        <option value="pll">1 PLL step</option><option value="1000">1 kHz</option><option value="10000">10 kHz</option>
+        <option value="100000" selected>100 kHz</option><option value="1000000">1 MHz</option><option value="10000000">10 MHz</option><option value="100000000">100 MHz</option>
+      </select>
+      <button id="fDown">−</button><button id="fUp">+</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Output</h3>
+    <div class="seg" id="powerSeg">
+      <button data-p="0">−4 dBm</button><button data-p="1">−1 dBm</button><button data-p="2">+2 dBm</button><button data-p="3">+5 dBm</button>
+    </div>
+    <div class="row wrap">
+      <button id="rfBtn" class="toggle">RF ON</button>
+      <button id="carrierBtn" class="ghost">Plain carrier (stop any mode)</button>
+    </div>
+    <p class="muted">Output is a square-ish wave from the divider: expect strong odd harmonics (3×, 5×) on the HackRF.</p>
+  </div>
+</section>
+
+<!-- ============ Morse ============ -->
+<section id="tab-morse" class="tab">
+  <div class="card">
+    <h3>CW Morse beacon</h3>
+    <p class="muted">Keys the PDR pin: the PLL stays locked and only the output stage switches, so the keying is instant and clean. Listen with CW demodulation in RF Analyzer.</p>
+    <label>Text <input id="morseText" maxlength="63" class="wide"></label>
+    <div class="grid2">
+      <label>Speed <input id="wpm" type="number" min="5" max="40"> WPM</label>
+      <label>Repeat gap <input id="morseGap" type="number" step="0.5" min="0"> s</label>
+    </div>
+    <div class="row"><button id="morseStart">Start beacon</button><button class="ghost stopBtn">Stop</button></div>
+  </div>
+</section>
+
+<!-- ============ Data ============ -->
+<section id="tab-data" class="tab">
+  <div class="card">
+    <h3>Framed data</h3>
+    <div class="seg" id="dataSeg">
+      <button data-m="0">2-FSK</button><button data-m="1">4-FSK</button><button data-m="2">OOK</button><button data-m="3">4-ASK</button>
+    </div>
+    <label>Payload <input id="dataText" maxlength="63" class="wide"></label>
+    <div class="grid2">
+      <label>Symbol rate <input id="baud" type="number" step="1" min="1" max="10000"> baud</label>
+      <label>Tone spacing <input id="shift" type="number" step="100" min="0"> Hz</label>
+      <label>Frame gap <input id="frameGap" type="number" step="0.1" min="0"> s</label>
+      <label class="inline"><input type="checkbox" id="gapOff"> RF off between frames</label>
+    </div>
+    <div class="mono muted" id="toneInfo"></div>
+    <div class="row"><button id="dataStart">Start sending</button><button class="ghost stopBtn">Stop</button></div>
+    <details><summary class="muted">Frame format</summary>
+      <p class="muted mono">AA AA AA AA | 2D D4 | len | payload… | CRC-16 (CCITT-FALSE, over len+payload)<br>
+      MSB first. 2-FSK: 0 = f−Δ/2, 1 = f+Δ/2. 4-FSK: Gray 00,01,11,10 → f + (−3,−1,+1,+3)·Δ/2.
+      OOK: 1 = on. 4-ASK: Gray dibits → −4/−1/+2/+5 dBm.</p></details>
+    <p class="muted">Every FSK symbol is a PLL retune: the loop filter rounds each step, so the spectrum comes out like Gaussian FSK. Push the rate up until symbols blur — that's the board's settling time (measure it on the PLL lab tab).</p>
+  </div>
+</section>
+
+<!-- ============ Hopping ============ -->
+<section id="tab-hop" class="tab">
+  <div class="card">
+    <h3>Frequency hopping</h3>
+    <div class="grid2">
+      <label>First channel <input id="hopStart" type="number" step="any"> MHz</label>
+      <label>Spacing <input id="hopSpacing" type="number" step="any"> kHz</label>
+      <label>Channels <input id="hopChannels" type="number" min="2" max="64"></label>
+      <label>Dwell <input id="hopDwell" type="number" step="1" min="1"> ms</label>
+      <label>Seed <input id="hopSeed" type="number" min="1"></label>
+    </div>
+    <div class="row"><button id="hopStart_btn">Start hopping</button><button class="ghost stopBtn">Stop</button></div>
+    <div class="muted">Hop order (repeats with a new shuffle each cycle):</div>
+    <div id="hopSeq" class="chips"></div>
+    <p class="muted">Tip: tick “Mute till lock” on the PLL lab tab to blank the output while the PLL re-settles — the smears between hops disappear.</p>
+  </div>
+</section>
+
+<!-- ============ Sweep ============ -->
+<section id="tab-sweep" class="tab">
+  <div class="card">
+    <h3>Stepped sweep / chirp</h3>
+    <div class="grid2">
+      <label>Start <input id="sweepStart" type="number" step="any"> MHz</label>
+      <label>Stop <input id="sweepStop" type="number" step="any"> MHz</label>
+      <label>Steps <input id="sweepSteps" type="number" min="2" max="5000"></label>
+      <label>Step time <input id="sweepStepMs" type="number" step="0.1" min="0.1"> ms</label>
+      <label class="inline"><input type="checkbox" id="sweepTriangle"> Up and down</label>
+      <label class="inline"><input type="checkbox" id="sweepLog"> Logarithmic</label>
+    </div>
+    <div class="row"><button id="sweepStart_btn">Start sweep</button><button class="ghost stopBtn">Stop</button></div>
+    <p class="muted">Short steps and a narrow span make a chirp (like LoRa's). Wide spans cross output-divider boundaries — watch for the VCO band jumps.</p>
+  </div>
+</section>
+
+<!-- ============ PLL lab ============ -->
+<section id="tab-pll" class="tab">
+  <div class="card">
+    <h3>How this frequency is made</h3>
+    <div class="pllchain mono" id="pllChain"></div>
+    <div class="meas" id="pllMeas"></div>
+  </div>
+  <div class="card">
+    <h3>Reference and dividers</h3>
+    <div class="grid2">
+      <label>Reference <select id="refSel"><option value="0">On-board 25 MHz</option><option value="1">External (MCLK SMA)</option></select></label>
+      <label>External ref <input id="extRefHz" type="number" step="any"> MHz</label>
+      <label class="inline"><input type="checkbox" id="refDoubler"> Reference ×2</label>
+      <label class="inline"><input type="checkbox" id="refDiv2"> Reference ÷2</label>
+      <label>R counter <input id="rCounter" type="number" min="1" max="1023"></label>
+      <label>Modulus (MOD) <input id="mod" type="number" min="2" max="4095"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Loop and output behaviour</h3>
+    <div class="grid2">
+      <label>Charge pump <select id="chargePump"></select></label>
+      <label>MUXOUT <select id="muxout">
+        <option value="0">Three-state</option><option value="1">DVDD (high)</option><option value="2">DGND (low)</option>
+        <option value="3">R counter output</option><option value="4">N divider output</option>
+        <option value="5">Analog lock detect</option><option value="6">Digital lock detect</option></select></label>
+      <label class="inline"><input type="checkbox" id="intN"> Integer-N mode</label>
+      <label class="inline"><input type="checkbox" id="lowSpur"> Low-spur mode (dither)</label>
+      <label class="inline"><input type="checkbox" id="mtld"> Mute till lock detect</label>
+    </div>
+    <div class="row"><button id="pllApply">Apply PLL settings</button></div>
+    <div class="mono muted" id="muxInfo"></div>
+    <p class="muted">Things to try: integer-N vs fractional (spurs), tune across a multiple of the PFD (integer-boundary spurs), charge pump low vs high (phase-noise skirt), R counter up (finer steps but more noise), MUXOUT = R or N divider with R ≥ 25 to count the phase detector's two inputs.</p>
+  </div>
+  <div class="card">
+    <h3>Lock-time test</h3>
+    <div class="grid2">
+      <label>From <input id="ltF1" type="number" step="any" value="433"> MHz</label>
+      <label>To <input id="ltF2" type="number" step="any" value="434"> MHz</label>
+      <label>Runs <input id="ltRuns" type="number" min="2" max="40" value="10"></label>
+    </div>
+    <div class="row"><button id="ltRun">Measure</button></div>
+    <div class="meas" id="ltResult"></div>
+  </div>
+  <div class="card">
+    <h3>Registers</h3>
+    <table class="regs mono" id="regTable"></table>
+  </div>
+</section>
+
+<section id="tab-settings" class="tab">
+  <div class="card">
+    <h3>Network</h3>
+    <div id="netDetail" class="mono"></div>
+    <div class="row wrap">
+      <button id="btnChangeWifi">Change Wi-Fi</button>
+      <button id="btnHotspot" class="ghost">Turn hotspot on</button>
+      <button id="btnForget" class="danger">Forget Wi-Fi &amp; restart</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Firmware update</h3>
+    <p class="muted">Upload <span class="mono">.pio/build/tdisplay/firmware.bin</span></p>
+    <div class="row wrap"><input type="file" id="otaFile" accept=".bin"><button id="otaBtn">Upload</button></div>
+    <div class="progress"><div id="otaBar"></div></div>
+    <div id="otaMsg" class="msg"></div>
+  </div>
+  <div class="card muted" id="sysInfo"></div>
+</section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

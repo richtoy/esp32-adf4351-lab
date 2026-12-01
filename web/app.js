@@ -1,0 +1,250 @@
+/**
+ * ADF Lab web UI (served by the ESP32, embedded at build time).
+ *
+ * One WebSocket (/ws): JSON commands to the device ({"cmd":"set",...},
+ * {"cmd":"locktest",...}), and back: "state" (settings + PLL solution) and
+ * "status" (lock, MUX, live frequency, lock-test result) 4x a second.
+ * Wi-Fi setup uses plain HTTP (/api/*), as in SigGen.
+ */
+'use strict';
+const $ = id => document.getElementById(id);
+const qsa = (s, el = document) => [...el.querySelectorAll(s)];
+let ws, S = null, ST = null, dataSel = 0, portalDismissed = sessionStorage.getItem('portalDismissed') === '1';
+const MODES = { carrier: 0, morse: 1, data: 2, hop: 3, sweep: 4 };
+
+// ---------------------------------------------------------------- helpers
+function fmtF(f) {
+  if (!isFinite(f) || !f) return '—';
+  if (f >= 1e9) return (f / 1e9).toFixed(9) + ' GHz';
+  if (f >= 1e6) return (f / 1e6).toFixed(6) + ' MHz';
+  if (f >= 1e3) return (f / 1e3).toFixed(3) + ' kHz';
+  return f.toFixed(1) + ' Hz';
+}
+function fmtHz(f) { return Math.abs(f) >= 1e6 ? (f / 1e6).toFixed(3) + ' MHz' : Math.abs(f) >= 1e3 ? (f / 1e3).toFixed(3) + ' kHz' : f.toFixed(1) + ' Hz'; }
+function setVal(id, v) { const e = $(id); if (e && document.activeElement !== e) e.value = v; }
+function setChk(id, v) { const e = $(id); if (e) e.checked = !!v; }
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+const setRf = o => send(Object.assign({ cmd: 'set' }, o));
+const num = id => +$(id).value;
+
+// ---------------------------------------------------------------- websocket
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { $('conn').textContent = 'online'; $('conn').className = 'pill ok'; send({ cmd: 'get' }); };
+  ws.onclose = () => { $('conn').textContent = 'offline'; $('conn').className = 'pill bad'; setTimeout(connect, 1500); };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.t === 'state') { S = m; renderState(); }
+    else if (m.t === 'status') { ST = m; renderStatus(); }
+  };
+}
+
+// ---------------------------------------------------------------- tabs
+qsa('#tabs button').forEach(b => b.onclick = () => {
+  qsa('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  qsa('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+});
+
+// ---------------------------------------------------------------- rendering
+for (let i = 0; i < 16; i++) $('chargePump').insertAdjacentHTML('beforeend', `<option value="${i}">${(0.3125 * (i + 1)).toFixed(2)} mA</option>`);
+
+function renderState() {
+  const r = S.rf, p = S.pll;
+  // carrier
+  $('freqDisp').textContent = p.ok ? fmtF(p.fOut) : 'error';
+  $('freqSub').textContent = p.ok
+    ? `requested ${fmtF(r.freq)} · error ${(p.fOut - r.freq).toFixed(1)} Hz · step ${fmtHz(p.step)}`
+    : p.err;
+  qsa('#powerSeg button').forEach(b => b.classList.toggle('active', +b.dataset.p === r.power));
+  $('rfBtn').textContent = r.rfOn ? 'RF ON' : 'RF OFF';
+  $('rfBtn').classList.toggle('off', !r.rfOn);
+  // morse
+  setVal('morseText', r.morseText); setVal('wpm', r.wpm); setVal('morseGap', r.morseGap);
+  // data
+  dataSel = r.dataMod;
+  qsa('#dataSeg button').forEach(b => b.classList.toggle('active', +b.dataset.m === r.dataMod));
+  setVal('dataText', r.dataText); setVal('baud', r.baud); setVal('shift', r.shift);
+  setVal('frameGap', r.frameGap); setChk('gapOff', r.gapOff);
+  toneInfo();
+  // hopping
+  setVal('hopStart', r.hopStart / 1e6); setVal('hopSpacing', r.hopSpacing / 1e3);
+  setVal('hopChannels', r.hopChannels); setVal('hopDwell', r.hopDwell); setVal('hopSeed', r.hopSeed);
+  $('hopSeq').innerHTML = (S.hops || []).map(f => `<span data-f="${f}">${(f / 1e6).toFixed(3)}</span>`).join('');
+  // sweep
+  setVal('sweepStart', r.sweepStart / 1e6); setVal('sweepStop', r.sweepStop / 1e6);
+  setVal('sweepSteps', r.sweepSteps); setVal('sweepStepMs', r.sweepStepMs);
+  setChk('sweepTriangle', r.sweepTriangle); setChk('sweepLog', r.sweepLog);
+  // PLL lab
+  setVal('refSel', r.extRef ? 1 : 0); setVal('extRefHz', r.extRefHz / 1e6);
+  setChk('refDoubler', r.refDoubler); setChk('refDiv2', r.refDiv2);
+  setVal('rCounter', r.rCounter); setVal('mod', r.mod); setVal('chargePump', r.chargePump);
+  setVal('muxout', r.muxout); setChk('intN', r.intN); setChk('lowSpur', r.lowSpur); setChk('mtld', r.mtld);
+  renderPll();
+}
+
+function renderPll() {
+  const r = S.rf, p = S.pll;
+  const ref = r.extRef ? r.extRefHz : 25e6;
+  if (!p.ok) { $('pllChain').textContent = 'Cannot make this frequency: ' + p.err; $('pllMeas').innerHTML = ''; return; }
+  $('pllChain').textContent =
+    `REF ${(ref / 1e6).toFixed(3)} MHz ${r.refDoubler ? '→ ×2 ' : ''}→ ÷R ${r.rCounter} ${r.refDiv2 ? '→ ÷2 ' : ''}→ PFD ${(p.fPfd / 1e6).toFixed(4)} MHz\n` +
+    `VCO ${(p.fVco / 1e6).toFixed(6)} MHz = (INT ${p.int} + FRAC ${p.frac} / MOD ${p.mod}) × PFD\n` +
+    `OUT ${(p.fOut / 1e6).toFixed(6)} MHz = VCO ÷ ${p.div}        step = PFD / MOD / ${p.div} = ${fmtHz(p.step)}`;
+  const tiles = [
+    ['PFD', (p.fPfd / 1e6).toFixed(4) + ' MHz'], ['VCO', (p.fVco / 1e6).toFixed(3) + ' MHz'],
+    ['N', (p.int + p.frac / p.mod).toFixed(6)], ['Output ÷', p.div], ['Prescaler', p.prescaler],
+    ['Step', fmtHz(p.step)], ['Error', (p.fOut - r.freq).toFixed(1) + ' Hz'],
+    ['Power', p.dbm + ' dBm'], ['Charge pump', p.cpMa.toFixed(2) + ' mA'], ['Mode', r.intN ? 'integer-N' : 'fractional-N']
+  ];
+  $('pllMeas').innerHTML = tiles.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
+  const desc = ['INT / FRAC', 'prescaler / phase / MOD', 'MUXOUT / R / charge pump / LD', 'band select / ABP',
+    'divider / band clock / power / enable', 'LD pin mode'];
+  $('regTable').innerHTML = p.regs.map((h, i) => `<tr><td>R${i}</td><td>${h}</td><td class="muted">${desc[i]}</td></tr>`).join('');
+}
+
+function toneInfo() {
+  if (!S) return;
+  const p = S.pll, d = dataSel, sh = num('shift'), baud = num('baud');
+  let txt = '';
+  if (d === 0 || d === 1) {
+    const n = Math.round(sh / p.step);
+    txt = `PLL step ${fmtHz(p.step)} → actual tone spacing ≈ ${fmtHz(n * p.step)}`;
+    if (sh < 2 * p.step) txt += '  ⚠ spacing below 2 PLL steps: tones may merge — raise it or lower the PFD';
+    const bw = d === 0 ? sh + baud : 3 * sh + baud;
+    txt += `\nApprox. occupied bandwidth ${fmtHz(bw)} at ${baud} baud`;
+  } else if (d === 2) txt = `OOK at ${baud} baud: main lobe about ${fmtHz(2 * baud)} wide`;
+  else txt = 'Four amplitude levels: −4, −1, +2, +5 dBm (one R4 write per symbol)';
+  $('toneInfo').textContent = txt;
+}
+
+function renderStatus() {
+  const n = ST.net;
+  $('netInfo').textContent = n.state === 'sta' ? `Wi-Fi ${n.staSsid} · ${n.staIp} · ${n.host}` : `Hotspot ${n.apSsid}`;
+  $('lockPill').textContent = ST.locked ? 'locked' : 'no lock';
+  $('lockPill').className = 'pill ' + (ST.locked ? 'ok' : 'bad');
+  $('rfPill').textContent = (S && !S.rf.rfOn) ? 'RF off' : (ST.rfLive ? 'RF on · ' : 'keyed off · ') + ST.mode;
+  $('rfPill').className = 'pill ' + (ST.rfLive ? 'ok' : 'bad');
+  if (S && S.rf.mode >= 3) $('freqDisp').textContent = fmtF(ST.curF);
+  qsa('#hopSeq span').forEach(s => s.classList.toggle('now', Math.abs(+s.dataset.f - ST.curF) < 1));
+  $('muxInfo').textContent = `LD pin: ${ST.locked ? 'high (locked)' : 'low'} · MUX pin: ${ST.mux ? 'high' : 'low'}` +
+    (ST.muxHz > 1 ? ` · MUX pulses ${fmtHz(ST.muxHz)}` : '');
+  $('ltRun').disabled = ST.lockBusy;
+  $('ltRun').textContent = ST.lockBusy ? 'Measuring…' : 'Measure';
+  const t = ST.lockTest;
+  if (t) $('ltResult').innerHTML = [
+    ['Runs', t.runs], ['Lost lock', t.dropped], ['Fastest', t.minUs + ' µs'], ['Average', t.avgUs + ' µs'], ['Slowest', t.maxUs + ' µs'],
+    ['Step', fmtHz(Math.abs(t.f2 - t.f1))]
+  ].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('') +
+    (t.dropped === 0 ? '<div><b>Note</b>LD never dropped: step too small to lose lock</div>' : '');
+  $('netDetail').innerHTML = [`Mode: ${n.state}`, n.staSsid ? `Wi-Fi: ${n.staSsid} ${n.staIp || ''} ${n.rssi ? n.rssi + ' dBm' : ''}` : '',
+    `Hotspot: ${n.apSsid} (${n.apIp})`, `mDNS: http://${n.host}`, n.error ? `Last error: ${n.error}` : ''].filter(Boolean).join('<br>');
+  $('sysInfo').textContent = `Uptime ${Math.floor(ST.up / 60)} min · free heap ${(ST.heap / 1024).toFixed(0)} kB · symbols sent ${ST.symbols}`;
+  portalLogic(n);
+}
+
+// ---------------------------------------------------------------- carrier controls
+function tuneTo(f) { if (f >= 35e6 && f <= 4.4e9) setRf({ freq: f }); }
+$('fSet').onclick = () => tuneTo(num('fIn') * num('fUnit'));
+$('fIn').onkeydown = e => { if (e.key === 'Enter') $('fSet').click(); };
+const stepHz = () => $('fStep').value === 'pll' ? S.pll.step : +$('fStep').value;
+$('fUp').onclick = () => S && tuneTo(S.rf.freq + stepHz());
+$('fDown').onclick = () => S && tuneTo(S.rf.freq - stepHz());
+$('freqDisp').addEventListener('wheel', e => { e.preventDefault(); if (S) tuneTo(S.rf.freq + (e.deltaY < 0 ? 1 : -1) * stepHz()); }, { passive: false });
+qsa('#powerSeg button').forEach(b => b.onclick = () => setRf({ power: +b.dataset.p }));
+$('rfBtn').onclick = () => S && setRf({ rfOn: !S.rf.rfOn });
+$('carrierBtn').onclick = () => setRf({ mode: MODES.carrier });
+qsa('.stopBtn').forEach(b => b.onclick = () => setRf({ mode: MODES.carrier }));
+
+// ---------------------------------------------------------------- mode controls
+$('morseStart').onclick = () => setRf({ mode: MODES.morse, morseText: $('morseText').value.toUpperCase(), wpm: num('wpm'), morseGap: num('morseGap'), rfOn: true });
+qsa('#dataSeg button').forEach(b => b.onclick = () => {
+  dataSel = +b.dataset.m;
+  qsa('#dataSeg button').forEach(x => x.classList.toggle('active', x === b));
+  toneInfo();
+});
+['shift', 'baud'].forEach(id => $(id).oninput = toneInfo);
+$('dataStart').onclick = () => setRf({ mode: MODES.data, dataMod: dataSel, dataText: $('dataText').value, baud: num('baud'),
+  shift: num('shift'), frameGap: num('frameGap'), gapOff: $('gapOff').checked, rfOn: true });
+$('hopStart_btn').onclick = () => setRf({ mode: MODES.hop, hopStart: num('hopStart') * 1e6, hopSpacing: num('hopSpacing') * 1e3,
+  hopChannels: num('hopChannels'), hopDwell: num('hopDwell'), hopSeed: num('hopSeed'), rfOn: true });
+$('sweepStart_btn').onclick = () => setRf({ mode: MODES.sweep, sweepStart: num('sweepStart') * 1e6, sweepStop: num('sweepStop') * 1e6,
+  sweepSteps: num('sweepSteps'), sweepStepMs: num('sweepStepMs'), sweepTriangle: $('sweepTriangle').checked, sweepLog: $('sweepLog').checked, rfOn: true });
+
+// ---------------------------------------------------------------- PLL lab
+$('pllApply').onclick = () => setRf({
+  extRef: $('refSel').value === '1', extRefHz: num('extRefHz') * 1e6, refDoubler: $('refDoubler').checked, refDiv2: $('refDiv2').checked,
+  rCounter: num('rCounter'), mod: num('mod'), chargePump: num('chargePump'), muxout: num('muxout'),
+  intN: $('intN').checked, lowSpur: $('lowSpur').checked, mtld: $('mtld').checked
+});
+$('ltRun').onclick = () => send({ cmd: 'locktest', f1: num('ltF1') * 1e6, f2: num('ltF2') * 1e6, runs: num('ltRuns') });
+
+// ---------------------------------------------------------------- hotspot portal & Wi-Fi setup
+function showPortal(panel) {
+  $('portal').classList.remove('hidden');
+  $('portalChoice').classList.toggle('hidden', panel !== 'choice');
+  $('wifiPanel').classList.toggle('hidden', panel !== 'wifi');
+  if (panel === 'wifi') scan();
+}
+function hidePortal() { $('portal').classList.add('hidden'); }
+let wifiWatch = false;
+function portalLogic(n) {
+  if (n.state === 'ap' && !portalDismissed && !wifiWatch && $('portal').classList.contains('hidden')) showPortal('choice');
+  if (!wifiWatch) return;
+  const m = $('wifiMsg');
+  if (n.state === 'trying') { m.className = 'msg'; m.textContent = `Connecting to ${n.trying}…`; }
+  else if (n.state === 'joined' || (n.state === 'sta' && n.staIp)) {
+    m.className = 'msg ok';
+    m.innerHTML = `Connected to <b>${n.staSsid}</b>.<br>ADF Lab's address on your network is
+      <a href="http://${n.staIp}/">http://${n.staIp}</a> (or <a href="http://${n.host}/">http://${n.host}</a>).<br>
+      The hotspot closes in about 30 s: switch this device back to your Wi-Fi, then open that address.`;
+  } else if (n.state === 'ap' && n.error) { m.className = 'msg bad'; m.textContent = n.error; wifiWatch = false; }
+}
+async function scan() {
+  $('netList').innerHTML = '<li class="muted">Scanning…</li>';
+  try {
+    let r = await (await fetch('/api/scan?start=1')).json();
+    for (let i = 0; i < 20 && r.busy; i++) { await new Promise(s => setTimeout(s, 800)); r = await (await fetch('/api/scan')).json(); }
+    const nets = r.nets.sort((a, b) => b.rssi - a.rssi);
+    $('netList').innerHTML = nets.length ? nets.map(x => {
+      const bars = x.rssi > -55 ? '▂▄▆█' : x.rssi > -67 ? '▂▄▆' : x.rssi > -78 ? '▂▄' : '▂';
+      return `<li data-ssid="${encodeURIComponent(x.ssid)}"><span>${x.ssid.replace(/</g, '&lt;')}</span><span class="muted">${x.lock ? '🔒 ' : ''}${bars}</span></li>`;
+    }).join('') : '<li class="muted">No networks found</li>';
+    qsa('#netList li[data-ssid]').forEach(li => li.onclick = () => { $('wSsid').value = decodeURIComponent(li.dataset.ssid); $('wPass').focus(); });
+  } catch (e) { $('netList').innerHTML = '<li class="muted">Scan failed - try again</li>'; }
+}
+$('btnStayAp').onclick = () => { portalDismissed = true; sessionStorage.setItem('portalDismissed', '1'); hidePortal(); };
+$('btnJoinWifi').onclick = () => showPortal('wifi');
+$('btnWifiBack').onclick = () => { if (ST && ST.net.state === 'ap') showPortal('choice'); else hidePortal(); };
+$('btnRescan').onclick = scan;
+$('wShow').onchange = () => $('wPass').type = $('wShow').checked ? 'text' : 'password';
+$('btnConnect').onclick = async () => {
+  const ssid = $('wSsid').value.trim();
+  if (!ssid) return;
+  const body = new URLSearchParams({ ssid, pass: $('wPass').value });
+  $('wifiMsg').className = 'msg'; $('wifiMsg').textContent = `Connecting to ${ssid}…`;
+  wifiWatch = true;
+  try { await fetch('/api/connect', { method: 'POST', body }); } catch (e) { }
+  // The WebSocket may drop briefly while the hotspot changes channel - also poll over HTTP
+  const poll = setInterval(async () => {
+    if (!wifiWatch) return clearInterval(poll);
+    try { const n = await (await fetch('/api/net')).json(); portalLogic(n); if (n.state !== 'trying') clearInterval(poll); } catch (e) { }
+  }, 1500);
+};
+
+$('btnChangeWifi').onclick = () => showPortal('wifi');
+$('btnHotspot').onclick = () => fetch('/api/hotspot', { method: 'POST' });
+$('btnForget').onclick = () => confirm('Forget the saved Wi-Fi network and restart into hotspot mode?') && fetch('/api/forget', { method: 'POST' });
+
+// ---------------------------------------------------------------- OTA
+$('otaBtn').onclick = () => {
+  const f = $('otaFile').files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append('firmware', f, f.name);
+  const x = new XMLHttpRequest();
+  x.upload.onprogress = e => $('otaBar').style.width = (e.loaded / e.total * 100) + '%';
+  x.onload = () => { $('otaMsg').className = 'msg ' + (x.status === 200 ? 'ok' : 'bad'); $('otaMsg').textContent = x.responseText; };
+  x.onerror = () => { $('otaMsg').className = 'msg bad'; $('otaMsg').textContent = 'Upload failed'; };
+  x.open('POST', '/update'); x.send(fd);
+};
+
+connect();
