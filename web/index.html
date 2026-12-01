@@ -107,7 +107,7 @@
       <button data-m="0">2-FSK</button><button data-m="1">4-FSK</button><button data-m="2">OOK</button><button data-m="3">4-ASK</button>
     </div>
     <label>Payload <input id="dataText" maxlength="63" class="wide" autocomplete="off"></label>
-    <p class="muted">Choosing a modulation starts sending “&lt;type&gt; HELLO FROM ADF LAB” at once. Typing in the payload stops sending; press Enter to start again.</p>
+    <p class="muted">Choosing a modulation sets the payload to “&lt;type&gt; HELLO FROM ADF LAB” and, if data is being sent, restarts with it; when stopped it stays stopped. Typing in the payload stops sending; press Enter to start again.</p>
     <div class="grid2">
       <label>Symbol rate <input id="baud" type="number" step="1" min="1" max="10000"> baud</label>
       <label>Tone spacing <input id="shift" type="number" step="100" min="0"> Hz</label>
@@ -115,6 +115,15 @@
       <label class="inline"><input type="checkbox" id="gapOff"> RF off between frames</label>
     </div>
     <div class="mono muted" id="toneInfo"></div>
+    <details class="muted" open><summary>Which modulation, and why?</summary>
+      <ul class="why">
+        <li><b>2-FSK</b>: two tones, constant power. Robust and easy to receive, because the receiver only needs to tell "higher or lower". The usual choice for simple ISM-band telemetry and pagers. 1 bit per symbol; bandwidth ≈ tone spacing + symbol rate.</li>
+        <li><b>4-FSK</b>: four tones, so 2 bits per symbol: twice the data at the same symbol rate (used by DMR and P25). The price: about three times the bandwidth for the same tone spacing, and closer decisions, so it needs a stronger signal.</li>
+        <li><b>OOK</b>: the carrier simply switches on and off. The cheapest transmitter and receiver (garage remotes, 433 MHz weather sensors), but noise and interference can look like "on", and the receiver must guess a threshold. Bandwidth ≈ 2 × symbol rate.</li>
+        <li><b>4-ASK</b>: four power levels, 2 bits per symbol in the bandwidth of OOK. Every level difference is small (3 dB here), so noise and fading cause errors first; real systems that use amplitude need a linear amplifier and a clean channel.</li>
+      </ul>
+      <p>Try each one with the HackRF and watch RF Analyzer's eye diagram and frame error rate as you add attenuation.</p>
+    </details>
     <div class="row"><button id="dataStart">Start sending</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
     <details><summary class="muted">Frame format</summary>
       <p class="muted mono">AA AA AA AA | 2D D4 | len | payload… | CRC-16 (CCITT-FALSE, over len+payload)<br>

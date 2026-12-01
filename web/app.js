@@ -199,14 +199,17 @@ $('morseText').addEventListener('keydown', e => {
 const DATA_DEFAULT = 'HELLO FROM ADF LAB';
 const startData = () => setLocal({ mode: MODES.data, dataMod: dataSel, dataText: $('dataText').value, baud: num('baud'),
   shift: num('shift'), frameGap: num('frameGap'), gapOff: $('gapOff').checked, rfOn: true });
-// Choosing a modulation = stop, payload "<type> HELLO FROM ADF LAB", start (a start always
-// begins a fresh frame, so the stop is implied)
+// Choosing a modulation sets the payload to "<type> HELLO FROM ADF LAB"; it restarts sending
+// only if data was being sent (a start always begins a fresh frame)
 qsa('#dataSeg button').forEach(b => b.onclick = () => {
   dataSel = +b.dataset.m;
   qsa('#dataSeg button').forEach(x => x.classList.toggle('active', x === b));
   $('dataText').value = `${b.textContent} ${DATA_DEFAULT}`;
   toneInfo();
-  startData();
+  // sending data: restart with the new modulation; stopped (or another mode on air): only
+  // store the choice, so it stays stopped
+  if (S && S.rf.mode === MODES.data && S.rf.rfOn) startData();
+  else setLocal({ dataMod: dataSel, dataText: $('dataText').value });
 });
 ['shift', 'baud'].forEach(id => $(id).oninput = toneInfo);
 $('dataStart').onclick = startData;

@@ -50,3 +50,4 @@ input.wide{width:100%;max-width:520px}
 .pllchain{background:#0e1217;border-radius:6px;padding:10px;white-space:pre;overflow-x:auto;font-size:13px;line-height:1.6}
 table.regs td{padding:4px 8px}table.regs td:last-child{text-align:left}
 details{margin-top:8px}
+ul.why{margin:6px 0;padding-left:18px}ul.why li{margin:4px 0}ul.why b{color:var(--fg)}

@@ -34,8 +34,9 @@ Every mode works; 2-FSK, 4-FSK, OOK, 4-ASK frames and Morse decode cleanly.
 - Each tab's **Start** button turns green ("● Sending", "● Hopping"…) while that
   mode is on the air. **Stop** turns the RF off.
 - **Data:** clicking 2-FSK / 4-FSK / OOK / 4-ASK sets the payload to
-  "<type> HELLO FROM ADF LAB" and starts at once, so the receiver shows which
-  modulation it decoded.
+  "<type> HELLO FROM ADF LAB", so the receiver shows which modulation it decoded.
+  If data is being sent it restarts with the new modulation; if stopped it stays
+  stopped. The tab explains when to choose each modulation.
 - **Morse and Data:** typing in the text box stops the transmission; press
   **Enter** to start again from the first character.
 - **Firmware update:** the Upload button shows progress, ignores further clicks
