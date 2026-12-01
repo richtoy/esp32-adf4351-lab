@@ -94,7 +94,10 @@ void RfEngine::begin() {
   a.arg = this;
   a.name = "rf";
   esp_timer_create(&a, &timer_);
-  xTaskCreatePinnedToCore(taskThunk, "rf", 4096, this, 5, &task_, 1);
+  // High priority on core 1 (Wi-Fi lives on core 0): symbol timing is what the receiver
+  // locks to, and a late symbol is a bit error. Measured on the bench at priority 5: up to
+  // 4.5 ms (0.45 symbol at 100 Bd) of jitter and the odd lost symbol, ~25 % frame errors.
+  xTaskCreatePinnedToCore(taskThunk, "rf", 4096, this, 19, &task_, 1);
   xTaskCreatePinnedToCore(meterThunk, "rfmeter", 3072, this, 1, nullptr, 1);
 }
 
@@ -102,9 +105,11 @@ void RfEngine::timerCb(void* p) { xTaskNotifyGive(static_cast<RfEngine*>(p)->tas
 
 void RfEngine::task() {
   for (;;) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    // pdFALSE: take one tick at a time, so a tick that arrives while the task is late is
+    // still sent (late) rather than dropped, which would slip every following symbol
+    ulTaskNotifyTake(pdFALSE, portMAX_DELAY);
     Lock l(mtx_);
-    tick();
+    if (timerOn_) tick();
   }
 }
 
@@ -152,9 +157,11 @@ void RfEngine::setPdr(bool on) {
 
 void RfEngine::startTimer(double periodUs) {
   esp_timer_stop(timer_);
+  ulTaskNotifyValueClear(task_, 0xFFFFFFFF);   // forget ticks queued for the old mode
+  timerOn_ = true;
   esp_timer_start_periodic(timer_, (uint64_t)max(100.0, periodUs));
 }
-void RfEngine::stopTimer() { esp_timer_stop(timer_); }
+void RfEngine::stopTimer() { esp_timer_stop(timer_); timerOn_ = false; }
 
 void RfEngine::tune(double f, uint8_t power) {
   AdfSolution s = ADF4351::solve(f, config(st_, power, st_.rfOn));

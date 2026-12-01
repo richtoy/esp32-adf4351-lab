@@ -75,6 +75,7 @@ class RfEngine {
   SemaphoreHandle_t mtx_ = nullptr;
   TaskHandle_t task_ = nullptr;
   esp_timer_handle_t timer_ = nullptr;
+  volatile bool timerOn_ = false;     ///< false once stopTimer() ran: late queued ticks are ignored
 
   std::vector<uint8_t> seq_;          ///< Morse on/off units, or data symbols
   std::vector<AdfSolution> tones_;    ///< Precomputed solutions (FSK tones / hop channels)
