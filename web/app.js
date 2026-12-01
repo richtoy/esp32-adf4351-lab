@@ -233,7 +233,9 @@ function hopBand() {
 function sweepInfo() {
   const a = num('sweepStart') * 1e6, b = num('sweepStop') * 1e6, n = num('sweepSteps'), t = num('sweepStepMs');
   const step = n > 1 ? Math.abs(b - a) / (n - 1) : 0;
-  $('sweepInfo').textContent = `${a <= b ? 'Upwards' : 'Downwards'} · step ${fmtHz(step)} · ${(n * t / 1000).toFixed(2)} s per sweep`;
+  const dir = $('sweepTriangle').checked ? 'Up and down' : a <= b ? 'Upwards' : 'Downwards';
+  const per = (n * t / 1000) * ($('sweepTriangle').checked ? 2 : 1);
+  $('sweepInfo').textContent = `${dir}${$('sweepLog').checked ? ', logarithmic' : ''} · ${$('sweepLog').checked ? 'average ' : ''}step ${fmtHz(step)} · ${per.toFixed(2)} s per sweep`;
 }
 // centre/span and start/stop are two views of the same band: editing one updates the other
 const fix6 = v => +v.toFixed(6);
@@ -247,7 +249,7 @@ function fromStartStop() {
 }
 ['sweepCentre', 'sweepSpan'].forEach(id => $(id).addEventListener('input', fromCentreSpan));
 ['sweepStart', 'sweepStop'].forEach(id => $(id).addEventListener('input', fromStartStop));
-['sweepSteps', 'sweepStepMs'].forEach(id => $(id).addEventListener('input', sweepInfo));
+['sweepSteps', 'sweepStepMs', 'sweepTriangle', 'sweepLog'].forEach(id => $(id).addEventListener('input', sweepInfo));
 ['ltF1', 'ltF2'].forEach(id => $(id).addEventListener('input', () => { $(id).dataset.touched = '1'; }));
 
 $('hopStart_btn').onclick = () => setLocal({ mode: MODES.hop, freq: num('hopCentre') * 1e6, hopSpacing: num('hopSpacing') * 1e3,

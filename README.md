@@ -18,6 +18,10 @@ What it can do:
   INT/FRAC/MOD maths and all six registers live, and includes a **lock-time test**
   timed from the LD pin.
 
+**[User manual with screenshots →](docs/USER_MANUAL.md)**
+
+![ADF Lab web page: Data tab](docs/screenshots/web-data.jpg)
+
 It uses the same Wi-Fi setup as SigGen: a hotspot with captive portal, or it joins
 your network as **http://adflab.local**.
 
