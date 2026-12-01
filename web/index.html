@@ -94,7 +94,7 @@
       <label>Speed <input id="wpm" type="number" min="5" max="40"> WPM</label>
       <label>Repeat gap <input id="morseGap" type="number" step="0.5" min="0"> s</label>
     </div>
-    <div class="row"><button id="morseStart">Start beacon</button><button class="ghost stopBtn">Stop</button></div>
+    <div class="row"><button id="morseStart">Start beacon</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
   </div>
 </section>
 
@@ -105,7 +105,8 @@
     <div class="seg" id="dataSeg">
       <button data-m="0">2-FSK</button><button data-m="1">4-FSK</button><button data-m="2">OOK</button><button data-m="3">4-ASK</button>
     </div>
-    <label>Payload <input id="dataText" maxlength="63" class="wide"></label>
+    <label>Payload <input id="dataText" maxlength="63" class="wide" autocomplete="off"></label>
+    <p class="muted">Choosing a modulation starts sending “&lt;type&gt; HELLO FROM ADF LAB” at once. Typing in the payload stops sending; press Enter to start again.</p>
     <div class="grid2">
       <label>Symbol rate <input id="baud" type="number" step="1" min="1" max="10000"> baud</label>
       <label>Tone spacing <input id="shift" type="number" step="100" min="0"> Hz</label>
@@ -113,7 +114,7 @@
       <label class="inline"><input type="checkbox" id="gapOff"> RF off between frames</label>
     </div>
     <div class="mono muted" id="toneInfo"></div>
-    <div class="row"><button id="dataStart">Start sending</button><button class="ghost stopBtn">Stop</button></div>
+    <div class="row"><button id="dataStart">Start sending</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
     <details><summary class="muted">Frame format</summary>
       <p class="muted mono">AA AA AA AA | 2D D4 | len | payload… | CRC-16 (CCITT-FALSE, over len+payload)<br>
       MSB first. 2-FSK: 0 = f−Δ/2, 1 = f+Δ/2. 4-FSK: Gray 00,01,11,10 → f + (−3,−1,+1,+3)·Δ/2.
@@ -133,7 +134,7 @@
       <label>Dwell <input id="hopDwell" type="number" step="1" min="1"> ms</label>
       <label>Seed <input id="hopSeed" type="number" min="1"></label>
     </div>
-    <div class="row"><button id="hopStart_btn">Start hopping</button><button class="ghost stopBtn">Stop</button></div>
+    <div class="row"><button id="hopStart_btn">Start hopping</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
     <div class="muted">Hop order (repeats with a new shuffle each cycle):</div>
     <div id="hopSeq" class="chips"></div>
     <p class="muted">Tip: tick “Mute till lock” on the PLL lab tab to blank the output while the PLL re-settles — the smears between hops disappear.</p>
@@ -152,7 +153,7 @@
       <label class="inline"><input type="checkbox" id="sweepTriangle"> Up and down</label>
       <label class="inline"><input type="checkbox" id="sweepLog"> Logarithmic</label>
     </div>
-    <div class="row"><button id="sweepStart_btn">Start sweep</button><button class="ghost stopBtn">Stop</button></div>
+    <div class="row"><button id="sweepStart_btn">Start sweep</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
     <p class="muted">Short steps and a narrow span make a chirp (like LoRa's). Wide spans cross output-divider boundaries — watch for the VCO band jumps.</p>
   </div>
 </section>

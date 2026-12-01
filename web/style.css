@@ -21,6 +21,8 @@ input[type=number]{width:130px}input[type=range]{padding:0;accent-color:var(--ac
 button{background:var(--acc);color:#04191c;border:0;border-radius:6px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
 button:disabled{opacity:.5}
 button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+/* a Start button whose mode is on the air */
+button.running{background:var(--ok);color:#06200f;border-color:var(--ok)}
 button.danger{background:var(--bad);color:#fff}button.small{padding:4px 10px;font-size:13px}
 button.toggle.off{background:#3d1f1e;color:var(--bad)}
 .seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{background:#0e1217;color:var(--fg);border:1px solid var(--line)}

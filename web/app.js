@@ -81,7 +81,24 @@ function renderState() {
   setVal('rCounter', r.rCounter); setVal('mod', r.mod); setVal('chargePump', r.chargePump);
   setVal('muxout', r.muxout); setChk('intN', r.intN); setChk('lowSpur', r.lowSpur); setChk('mtld', r.mtld); setChk('fastBand', r.fastBand);
   renderPll();
+  renderRunning();
 }
+
+// Each mode's Start button turns green (and says so) while that mode is on the air.
+const START_BTNS = [['carrierBtn', MODES.carrier, 'Carrier on'], ['morseStart', MODES.morse, 'Beacon running'],
+  ['dataStart', MODES.data, 'Sending'], ['hopStart_btn', MODES.hop, 'Hopping'], ['sweepStart_btn', MODES.sweep, 'Sweeping']];
+function renderRunning() {
+  if (!S) return;
+  for (const [id, mode, onText] of START_BTNS) {
+    const b = $(id);
+    if (!b.dataset.label) b.dataset.label = b.textContent;
+    const on = S.rf.rfOn && S.rf.mode === mode;
+    b.classList.toggle('running', on);
+    b.textContent = on ? '● ' + onText : b.dataset.label;
+  }
+}
+// Optimistic local update so the buttons react at once (the device's state broadcast follows).
+function setLocal(o) { if (S) { Object.assign(S.rf, o); renderRunning(); } setRf(o); }
 
 function renderPll() {
   const r = S.rf, p = S.pll;
@@ -155,32 +172,45 @@ $('fUp').onclick = () => S && tuneTo(S.rf.freq + stepHz());
 $('fDown').onclick = () => S && tuneTo(S.rf.freq - stepHz());
 $('freqDisp').addEventListener('wheel', e => { e.preventDefault(); if (S) tuneTo(S.rf.freq + (e.deltaY < 0 ? 1 : -1) * stepHz()); }, { passive: false });
 qsa('#powerSeg button').forEach(b => b.onclick = () => setRf({ power: +b.dataset.p }));
-$('rfBtn').onclick = () => S && setRf({ rfOn: !S.rf.rfOn });
-$('carrierBtn').onclick = () => setRf({ mode: MODES.carrier });
-qsa('.stopBtn').forEach(b => b.onclick = () => setRf({ mode: MODES.carrier }));
+$('rfBtn').onclick = () => S && setLocal({ rfOn: !S.rf.rfOn });
+qsa('.stopBtn').forEach(b => b.onclick = () => setLocal({ rfOn: false }));   // Stop = no output
+$('carrierBtn').onclick = () => setLocal({ mode: MODES.carrier, rfOn: true });
 
 // ---------------------------------------------------------------- mode controls
-$('morseStart').onclick = () => setRf({ mode: MODES.morse, morseText: $('morseText').value.toUpperCase(), wpm: num('wpm'), morseGap: num('morseGap'), rfOn: true });
+$('morseStart').onclick = () => setLocal({ mode: MODES.morse, morseText: $('morseText').value.toUpperCase(), wpm: num('wpm'), morseGap: num('morseGap'), rfOn: true });
 // Editing the text silences a running beacon (RF off, sent once per edit); Enter starts it
 // again with the new text. The firmware restarts the sequence at the first character on
 // every start.
 $('morseText').addEventListener('input', () => {
-  if (S && S.rf.mode === MODES.morse && S.rf.rfOn) { S.rf.rfOn = false; setRf({ rfOn: false }); }
+  if (S && S.rf.mode === MODES.morse && S.rf.rfOn) setLocal({ rfOn: false });
 });
 $('morseText').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); $('morseStart').click(); }
 });
+const DATA_DEFAULT = 'HELLO FROM ADF LAB';
+const startData = () => setLocal({ mode: MODES.data, dataMod: dataSel, dataText: $('dataText').value, baud: num('baud'),
+  shift: num('shift'), frameGap: num('frameGap'), gapOff: $('gapOff').checked, rfOn: true });
+// Choosing a modulation = stop, payload "<type> HELLO FROM ADF LAB", start (a start always
+// begins a fresh frame, so the stop is implied)
 qsa('#dataSeg button').forEach(b => b.onclick = () => {
   dataSel = +b.dataset.m;
   qsa('#dataSeg button').forEach(x => x.classList.toggle('active', x === b));
+  $('dataText').value = `${b.textContent} ${DATA_DEFAULT}`;
   toneInfo();
+  startData();
 });
 ['shift', 'baud'].forEach(id => $(id).oninput = toneInfo);
-$('dataStart').onclick = () => setRf({ mode: MODES.data, dataMod: dataSel, dataText: $('dataText').value, baud: num('baud'),
-  shift: num('shift'), frameGap: num('frameGap'), gapOff: $('gapOff').checked, rfOn: true });
-$('hopStart_btn').onclick = () => setRf({ mode: MODES.hop, hopStart: num('hopStart') * 1e6, hopSpacing: num('hopSpacing') * 1e3,
+$('dataStart').onclick = startData;
+// Typing in the payload stops sending; Enter starts again from the beginning of a frame
+$('dataText').addEventListener('input', () => {
+  if (S && S.rf.mode === MODES.data && S.rf.rfOn) setLocal({ rfOn: false });
+});
+$('dataText').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); startData(); }
+});
+$('hopStart_btn').onclick = () => setLocal({ mode: MODES.hop, hopStart: num('hopStart') * 1e6, hopSpacing: num('hopSpacing') * 1e3,
   hopChannels: num('hopChannels'), hopDwell: num('hopDwell'), hopSeed: num('hopSeed'), rfOn: true });
-$('sweepStart_btn').onclick = () => setRf({ mode: MODES.sweep, sweepStart: num('sweepStart') * 1e6, sweepStop: num('sweepStop') * 1e6,
+$('sweepStart_btn').onclick = () => setLocal({ mode: MODES.sweep, sweepStart: num('sweepStart') * 1e6, sweepStop: num('sweepStop') * 1e6,
   sweepSteps: num('sweepSteps'), sweepStepMs: num('sweepStepMs'), sweepTriangle: $('sweepTriangle').checked, sweepLog: $('sweepLog').checked, rfOn: true });
 
 // ---------------------------------------------------------------- PLL lab

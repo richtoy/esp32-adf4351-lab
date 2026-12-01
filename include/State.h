@@ -54,7 +54,7 @@ struct RfState {
 
   // --- data frames ---
   DataMod  dataMod = DataMod::FSK2;
-  char     dataText[64] = "HELLO FROM ADF LAB";
+  char     dataText[64] = "2-FSK HELLO FROM ADF LAB";
   float    baud = 100.0f;        ///< Symbols per second
   float    shift = 5000.0f;      ///< FSK tone spacing, Hz
   float    frameGap = 1.0f;      ///< Seconds between frames
