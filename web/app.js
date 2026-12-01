@@ -70,14 +70,20 @@ function renderState() {
   setVal('dataText', r.dataText); setVal('baud', r.baud); setVal('shift', r.shift);
   setVal('frameGap', r.frameGap); setChk('gapOff', r.gapOff);
   toneInfo();
-  // hopping
-  setVal('hopStart', r.hopStart / 1e6); setVal('hopSpacing', r.hopSpacing / 1e3);
+  // hopping and sweep: both centred on the carrier frequency
+  setVal('hopCentre', +(r.freq / 1e6).toFixed(6)); setVal('hopSpacing', r.hopSpacing / 1e3);
   setVal('hopChannels', r.hopChannels); setVal('hopDwell', r.hopDwell); setVal('hopSeed', r.hopSeed);
+  hopBand();
   $('hopSeq').innerHTML = (S.hops || []).map(f => `<span data-f="${f}">${(f / 1e6).toFixed(3)}</span>`).join('');
   // sweep
-  setVal('sweepStart', r.sweepStart / 1e6); setVal('sweepStop', r.sweepStop / 1e6);
+  setVal('sweepCentre', +(r.freq / 1e6).toFixed(6)); setVal('sweepSpan', +((r.sweepStop - r.sweepStart) / 1e6).toFixed(6));
+  setVal('sweepStart', +(r.sweepStart / 1e6).toFixed(6)); setVal('sweepStop', +(r.sweepStop / 1e6).toFixed(6));
+  // lock test: carrier → carrier + 1 MHz until the user edits the fields
+  if (!$('ltF1').dataset.touched) setVal('ltF1', +(r.freq / 1e6).toFixed(6));
+  if (!$('ltF2').dataset.touched) setVal('ltF2', +(r.freq / 1e6 + 1).toFixed(6));
   setVal('sweepSteps', r.sweepSteps); setVal('sweepStepMs', r.sweepStepMs);
   setChk('sweepTriangle', r.sweepTriangle); setChk('sweepLog', r.sweepLog);
+  sweepInfo();
   // PLL lab
   setVal('refSel', r.extRef ? 1 : 0); setVal('extRefHz', r.extRefHz / 1e6);
   setChk('refDoubler', r.refDoubler); setChk('refDiv2', r.refDiv2);
@@ -211,9 +217,40 @@ $('dataText').addEventListener('input', () => {
 $('dataText').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); startData(); }
 });
-$('hopStart_btn').onclick = () => setLocal({ mode: MODES.hop, hopStart: num('hopStart') * 1e6, hopSpacing: num('hopSpacing') * 1e3,
+// ---------------------------------------------------------------- hopping and sweep bands
+// One frequency drives every mode: hop channels and the sweep are centred on the carrier.
+// The firmware keeps that true; these helpers just show the band while the fields are edited.
+const MHZ = v => (v / 1e6).toFixed(3);
+function hopBand() {
+  const c = num('hopCentre') * 1e6, sp = num('hopSpacing') * 1e3, n = Math.max(2, Math.min(64, Math.round(num('hopChannels')) || 2));
+  const first = c - Math.floor(n / 2) * sp, last = first + (n - 1) * sp;
+  $('hopBand').textContent = `Channels ${MHZ(first)} … ${MHZ(last)} MHz · the carrier is channel ${Math.floor(n / 2) + 1} of ${n}`;
+}
+['hopCentre', 'hopSpacing', 'hopChannels'].forEach(id => $(id).addEventListener('input', hopBand));
+function sweepInfo() {
+  const a = num('sweepStart') * 1e6, b = num('sweepStop') * 1e6, n = num('sweepSteps'), t = num('sweepStepMs');
+  const step = n > 1 ? Math.abs(b - a) / (n - 1) : 0;
+  $('sweepInfo').textContent = `${a <= b ? 'Upwards' : 'Downwards'} · step ${fmtHz(step)} · ${(n * t / 1000).toFixed(2)} s per sweep`;
+}
+// centre/span and start/stop are two views of the same band: editing one updates the other
+const fix6 = v => +v.toFixed(6);
+function fromCentreSpan() {
+  const c = num('sweepCentre'), w = num('sweepSpan');
+  $('sweepStart').value = fix6(c - w / 2); $('sweepStop').value = fix6(c + w / 2); sweepInfo();
+}
+function fromStartStop() {
+  const a = num('sweepStart'), b = num('sweepStop');
+  $('sweepCentre').value = fix6((a + b) / 2); $('sweepSpan').value = fix6(b - a); sweepInfo();
+}
+['sweepCentre', 'sweepSpan'].forEach(id => $(id).addEventListener('input', fromCentreSpan));
+['sweepStart', 'sweepStop'].forEach(id => $(id).addEventListener('input', fromStartStop));
+['sweepSteps', 'sweepStepMs'].forEach(id => $(id).addEventListener('input', sweepInfo));
+['ltF1', 'ltF2'].forEach(id => $(id).addEventListener('input', () => { $(id).dataset.touched = '1'; }));
+
+$('hopStart_btn').onclick = () => setLocal({ mode: MODES.hop, freq: num('hopCentre') * 1e6, hopSpacing: num('hopSpacing') * 1e3,
   hopChannels: num('hopChannels'), hopDwell: num('hopDwell'), hopSeed: num('hopSeed'), rfOn: true });
-$('sweepStart_btn').onclick = () => setLocal({ mode: MODES.sweep, sweepStart: num('sweepStart') * 1e6, sweepStop: num('sweepStop') * 1e6,
+$('sweepStart_btn').onclick = () => setLocal({ mode: MODES.sweep, freq: num('sweepCentre') * 1e6,
+  sweepStart: num('sweepStart') * 1e6, sweepStop: num('sweepStop') * 1e6,
   sweepSteps: num('sweepSteps'), sweepStepMs: num('sweepStepMs'), sweepTriangle: $('sweepTriangle').checked, sweepLog: $('sweepLog').checked, rfOn: true });
 
 // ---------------------------------------------------------------- PLL lab

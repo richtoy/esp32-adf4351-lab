@@ -69,6 +69,7 @@
       </select>
       <button id="fDown">−</button><button id="fUp">+</button>
     </div>
+    <p class="muted center">One frequency for every mode: Morse and data are sent here, and the hop channels and the sweep are centred on it. Retuning moves them all.</p>
   </div>
   <div class="card">
     <h3>Output</h3>
@@ -128,12 +129,13 @@
   <div class="card">
     <h3>Frequency hopping</h3>
     <div class="grid2">
-      <label>First channel <input id="hopStart" type="number" step="any"> MHz</label>
+      <label>Centre (carrier) <input id="hopCentre" type="number" step="any"> MHz</label>
       <label>Spacing <input id="hopSpacing" type="number" step="any"> kHz</label>
       <label>Channels <input id="hopChannels" type="number" min="2" max="64"></label>
       <label>Dwell <input id="hopDwell" type="number" step="1" min="1"> ms</label>
       <label>Seed <input id="hopSeed" type="number" min="1"></label>
     </div>
+    <div class="mono muted" id="hopBand"></div>
     <div class="row"><button id="hopStart_btn">Start hopping</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
     <div class="muted">Hop order (repeats with a new shuffle each cycle):</div>
     <div id="hopSeq" class="chips"></div>
@@ -145,7 +147,10 @@
 <section id="tab-sweep" class="tab">
   <div class="card">
     <h3>Stepped sweep / chirp</h3>
+    <p class="muted">Set the band either way: centre and span, or start and stop. The centre is the carrier frequency.</p>
     <div class="grid2">
+      <label>Centre (carrier) <input id="sweepCentre" type="number" step="any"> MHz</label>
+      <label>Span <input id="sweepSpan" type="number" step="any"> MHz</label>
       <label>Start <input id="sweepStart" type="number" step="any"> MHz</label>
       <label>Stop <input id="sweepStop" type="number" step="any"> MHz</label>
       <label>Steps <input id="sweepSteps" type="number" min="2" max="5000"></label>
@@ -153,8 +158,9 @@
       <label class="inline"><input type="checkbox" id="sweepTriangle"> Up and down</label>
       <label class="inline"><input type="checkbox" id="sweepLog"> Logarithmic</label>
     </div>
+    <div class="mono muted" id="sweepInfo"></div>
     <div class="row"><button id="sweepStart_btn">Start sweep</button><button class="ghost stopBtn" title="RF off">Stop</button></div>
-    <p class="muted">Short steps and a narrow span make a chirp (like LoRa's). Wide spans cross output-divider boundaries — watch for the VCO band jumps.</p>
+    <p class="muted">Short steps and a narrow span make a chirp (like LoRa's). A start above the stop sweeps downwards. Wide spans cross output-divider boundaries — watch for the VCO band jumps.</p>
   </div>
 </section>
 
@@ -196,8 +202,8 @@
   <div class="card">
     <h3>Lock-time test</h3>
     <div class="grid2">
-      <label>From <input id="ltF1" type="number" step="any" value="433"> MHz</label>
-      <label>To <input id="ltF2" type="number" step="any" value="434"> MHz</label>
+      <label>From <input id="ltF1" type="number" step="any" value="433" title="Follows the carrier until you edit it"> MHz</label>
+      <label>To <input id="ltF2" type="number" step="any" value="434" title="Carrier + 1 MHz until you edit it"> MHz</label>
       <label>Runs <input id="ltRuns" type="number" min="2" max="40" value="10"></label>
     </div>
     <div class="row"><button id="ltRun">Measure</button></div>

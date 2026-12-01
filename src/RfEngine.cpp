@@ -197,6 +197,7 @@ void RfEngine::apply(const RfState& in) {
   st_.muxout = min<uint8_t>(st_.muxout, 6);
   st_.hopChannels = constrain(st_.hopChannels, (uint8_t)2, (uint8_t)64);
   st_.sweepSteps = constrain(st_.sweepSteps, (uint16_t)2, (uint16_t)5000);
+  centreBandsOnCarrier(st_);         // hop channels and sweep band follow the carrier
   st_.wpm = constrain(st_.wpm, (uint8_t)5, (uint8_t)40);
   st_.baud = constrain(st_.baud, 1.0f, 10000.0f);
 

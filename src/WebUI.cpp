@@ -145,6 +145,14 @@ void handleCommand(JsonDocument& d) {
     maybe(d["hopDwell"], s.hopDwell); maybe(d["hopSeed"], s.hopSeed);
     maybe(d["sweepStart"], s.sweepStart); maybe(d["sweepStop"], s.sweepStop); maybe(d["sweepSteps"], s.sweepSteps);
     maybe(d["sweepStepMs"], s.sweepStepMs); maybe(d["sweepTriangle"], s.sweepTriangle); maybe(d["sweepLog"], s.sweepLog);
+    // A hop or sweep band given without a carrier frequency moves the carrier to its centre
+    // (rf.apply() then re-centres both bands on the carrier: one frequency drives every mode)
+    if (d["freq"].isNull()) {
+      double f = s.freq;
+      if (!d["hopStart"].isNull()) f = s.hopStart + (s.hopChannels / 2) * s.hopSpacing;
+      else if (!d["sweepStart"].isNull() || !d["sweepStop"].isNull()) f = (s.sweepStart + s.sweepStop) / 2;
+      if (f >= 35e6 && f <= 4.4e9) s.freq = f;
+    }
     rf.apply(s);
     saveDirty = true; saveAt = millis();
   } else if (!strcmp(cmd, "locktest")) {

@@ -60,18 +60,32 @@ struct RfState {
   float    frameGap = 1.0f;      ///< Seconds between frames
   bool     gapOff = true;        ///< RF off between frames
 
-  // --- hopping ---
-  double   hopStart = 433050000.0;
+  // --- hopping ---  (hopStart and the sweep band are kept centred on freq: see centreBandsOnCarrier)
+  double   hopStart = 433120000.0;
   double   hopSpacing = 100000.0;
   uint8_t  hopChannels = 16;     ///< 2..64
   float    hopDwell = 50.0f;     ///< ms per hop
   uint32_t hopSeed = 1234;
 
   // --- sweep ---
-  double   sweepStart = 430000000.0;
-  double   sweepStop = 440000000.0;
+  double   sweepStart = 428920000.0;  ///< sweepStop - sweepStart is the span (negative = downward)
+  double   sweepStop = 438920000.0;
   uint16_t sweepSteps = 200;
   float    sweepStepMs = 5.0f;
   bool     sweepTriangle = false;
   bool     sweepLog = false;
 };
+
+/// One frequency drives every mode: the carrier (freq). The hop channels and the sweep band are
+/// centred on it, so tuning the carrier moves them too, and setting a hop or sweep band moves
+/// the carrier to its centre.
+///   hop:   channel k = freq + (k - channels/2) * spacing, k = 0..channels-1 (the carrier is
+///          channel channels/2, counting from 0)
+///   sweep: freq -/+ span/2, span = sweepStop - sweepStart
+inline void centreBandsOnCarrier(RfState& s) {
+  s.hopStart = s.freq - (s.hopChannels / 2) * s.hopSpacing;
+  double span = s.sweepStop - s.sweepStart;
+  s.sweepStart = s.freq - span / 2;
+  s.sweepStop = s.freq + span / 2;
+}
+
