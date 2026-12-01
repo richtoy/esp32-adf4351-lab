@@ -55,6 +55,7 @@ function renderState() {
   $('freqSub').textContent = p.ok
     ? `requested ${fmtF(r.freq)} · error ${(p.fOut - r.freq).toFixed(1)} Hz · step ${fmtHz(p.step)}`
     : p.err;
+  setVal('fIn', +(r.freq / +$('fUnit').value).toFixed(9));
   qsa('#powerSeg button').forEach(b => b.classList.toggle('active', +b.dataset.p === r.power));
   $('rfBtn').textContent = r.rfOn ? 'RF ON' : 'RF OFF';
   $('rfBtn').classList.toggle('off', !r.rfOn);
@@ -124,7 +125,10 @@ function renderStatus() {
   $('lockPill').className = 'pill ' + (ST.locked ? 'ok' : 'bad');
   $('rfPill').textContent = (S && !S.rf.rfOn) ? 'RF off' : (ST.rfLive ? 'RF on · ' : 'keyed off · ') + ST.mode;
   $('rfPill').className = 'pill ' + (ST.rfLive ? 'ok' : 'bad');
-  if (S && S.rf.mode >= 3) $('freqDisp').textContent = fmtF(ST.curF);
+  if (S && S.rf.mode >= 3) {          // hopping / sweep: show the live frequency instead
+    $('freqDisp').textContent = fmtF(ST.curF);
+    $('freqSub').textContent = `${ST.mode}: live output frequency · carrier setting ${fmtF(S.rf.freq)} · step ${fmtHz(S.pll.step)}`;
+  }
   qsa('#hopSeq span').forEach(s => s.classList.toggle('now', Math.abs(+s.dataset.f - ST.curF) < 1));
   $('muxInfo').textContent = `LD pin: ${ST.locked ? 'high (locked)' : 'low'} · MUX pin: ${ST.mux ? 'high' : 'low'}` +
     (ST.muxHz > 1 ? ` · MUX pulses ${fmtHz(ST.muxHz)}` : '');
