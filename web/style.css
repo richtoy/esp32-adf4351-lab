@@ -22,6 +22,8 @@ button{background:var(--acc);color:#04191c;border:0;border-radius:6px;padding:7p
 button:disabled{opacity:.5}
 button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
 /* a Start button whose mode is on the air */
+button.busy{background:var(--acc2);color:#241800}button.busy:disabled,button.running:disabled{opacity:1;cursor:wait}
+button.failed{background:var(--bad);color:#fff}
 button.running{background:var(--ok);color:#06200f;border-color:var(--ok)}
 button.danger{background:var(--bad);color:#fff}button.small{padding:4px 10px;font-size:13px}
 button.toggle.off{background:#3d1f1e;color:var(--bad)}

@@ -30,7 +30,10 @@ const num = id => +$(id).value;
 // ---------------------------------------------------------------- websocket
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { $('conn').textContent = 'online'; $('conn').className = 'pill ok'; send({ cmd: 'get' }); };
+  ws.onopen = () => {
+    $('conn').textContent = 'online'; $('conn').className = 'pill ok'; send({ cmd: 'get' });
+    if (otaRebooting) { otaRebooting = false; otaState('', 'Upload', false); $('otaMsg').textContent = 'Back online with the new firmware'; }
+  };
   ws.onclose = () => { $('conn').textContent = 'offline'; $('conn').className = 'pill bad'; setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
@@ -279,15 +282,47 @@ $('btnHotspot').onclick = () => fetch('/api/hotspot', { method: 'POST' });
 $('btnForget').onclick = () => confirm('Forget the saved Wi-Fi network and restart into hotspot mode?') && fetch('/api/forget', { method: 'POST' });
 
 // ---------------------------------------------------------------- OTA
+// The button shows the upload's progress and ignores clicks until it is over: amber while
+// sending/writing, green when the device accepted the image (it then reboots; the button is
+// released when the WebSocket reconnects), red on failure.
+let otaBusy = false;
+function otaState(cls, text, busy) {
+  otaBusy = busy;
+  const b = $('otaBtn');
+  b.classList.remove('busy', 'running', 'failed');
+  if (cls) b.classList.add(cls);
+  b.textContent = text;
+  b.disabled = busy;
+  $('otaFile').disabled = busy;
+}
 $('otaBtn').onclick = () => {
+  if (otaBusy) return;
   const f = $('otaFile').files[0];
-  if (!f) return;
+  if (!f) { $('otaMsg').className = 'msg bad'; $('otaMsg').textContent = 'Choose a .bin file first'; return; }
   const fd = new FormData(); fd.append('firmware', f, f.name);
   const x = new XMLHttpRequest();
-  x.upload.onprogress = e => $('otaBar').style.width = (e.loaded / e.total * 100) + '%';
-  x.onload = () => { $('otaMsg').className = 'msg ' + (x.status === 200 ? 'ok' : 'bad'); $('otaMsg').textContent = x.responseText; };
-  x.onerror = () => { $('otaMsg').className = 'msg bad'; $('otaMsg').textContent = 'Upload failed'; };
+  $('otaMsg').className = 'msg'; $('otaMsg').textContent = '';
+  $('otaBar').style.width = '0';
+  otaState('busy', 'Uploading… 0 %', true);
+  x.upload.onprogress = e => {
+    const pc = e.total ? e.loaded / e.total * 100 : 0;
+    $('otaBar').style.width = pc + '%';
+    otaState('busy', pc < 100 ? `Uploading… ${pc.toFixed(0)} %` : 'Writing flash…', true);
+  };
+  const fail = msg => {
+    $('otaMsg').className = 'msg bad'; $('otaMsg').textContent = msg;
+    otaState('failed', 'Upload failed: try again', false);
+  };
+  x.onload = () => {
+    if (x.status === 200 && /OK/.test(x.responseText)) {
+      $('otaMsg').className = 'msg ok'; $('otaMsg').textContent = x.responseText;
+      otaState('running', '✓ Updated: rebooting…', true);
+      otaRebooting = true;
+    } else fail(x.responseText || `HTTP ${x.status}`);
+  };
+  x.onerror = () => fail('Upload failed (connection lost)');
   x.open('POST', '/update'); x.send(fd);
 };
+let otaRebooting = false;
 
 connect();
