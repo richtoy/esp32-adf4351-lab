@@ -26,6 +26,11 @@ Every mode works; 2-FSK, 4-FSK, OOK, 4-ASK frames and Morse decode cleanly.
 
 ## Using the web page
 
+- **One frequency drives every mode.** Morse and data are sent on the carrier
+  frequency; the hop channels and the sweep are centred on it (the carrier is hop
+  channel N/2 + 1 of N). Retuning the carrier, even while hopping or sweeping,
+  moves the band; setting a hop centre or a sweep band (centre + span, or start +
+  stop) moves the carrier to its middle.
 - Each tab's **Start** button turns green ("● Sending", "● Hopping"…) while that
   mode is on the air. **Stop** turns the RF off.
 - **Data:** clicking 2-FSK / 4-FSK / OOK / 4-ASK sets the payload to
