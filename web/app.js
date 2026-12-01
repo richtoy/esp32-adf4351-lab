@@ -161,6 +161,15 @@ qsa('.stopBtn').forEach(b => b.onclick = () => setRf({ mode: MODES.carrier }));
 
 // ---------------------------------------------------------------- mode controls
 $('morseStart').onclick = () => setRf({ mode: MODES.morse, morseText: $('morseText').value.toUpperCase(), wpm: num('wpm'), morseGap: num('morseGap'), rfOn: true });
+// Editing the text silences a running beacon (RF off, sent once per edit); Enter starts it
+// again with the new text. The firmware restarts the sequence at the first character on
+// every start.
+$('morseText').addEventListener('input', () => {
+  if (S && S.rf.mode === MODES.morse && S.rf.rfOn) { S.rf.rfOn = false; setRf({ rfOn: false }); }
+});
+$('morseText').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('morseStart').click(); }
+});
 qsa('#dataSeg button').forEach(b => b.onclick = () => {
   dataSel = +b.dataset.m;
   qsa('#dataSeg button').forEach(x => x.classList.toggle('active', x === b));
