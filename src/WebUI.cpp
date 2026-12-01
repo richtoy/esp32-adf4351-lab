@@ -6,7 +6,8 @@
  *   GET  /, /app.js, /style.css   embedded UI (from web/)
  *   GET  /api/net, /api/scan[?start=1]   network status / Wi-Fi scan
  *   POST /api/connect (ssid, pass), /api/forget, /api/hotspot
- *   POST /update                  OTA firmware upload
+ *   GET  /api/rf                  settings + PLL solution + live status in one JSON (for RF Analyzer)
+ *   POST /update                  OTA firmware upload (pauses modes and broadcasts while it runs)
  *
  * WebSocket /ws
  *   browser -> device  {"cmd":"get"} | {"cmd":"set", <RfState fields>} |
@@ -37,6 +38,7 @@ volatile bool saveDirty = false;
 uint32_t saveAt = 0;
 volatile bool lockBusy = false;
 volatile bool rebootAt = false;
+volatile bool otaActive = false;     // firmware upload in progress: keep the CPU and network free
 uint32_t rebootTime = 0;
 
 void sendStatic(AsyncWebServerRequest* r, const char* type, const char* data) {
@@ -56,7 +58,7 @@ String stateJson() {
   j["freq"] = s.freq; j["power"] = s.power; j["rfOn"] = s.rfOn; j["mode"] = (int)s.mode;
   j["extRef"] = s.extRef; j["extRefHz"] = s.extRefHz; j["refDoubler"] = s.refDoubler; j["refDiv2"] = s.refDiv2;
   j["rCounter"] = s.rCounter; j["mod"] = s.mod; j["chargePump"] = s.chargePump; j["lowSpur"] = s.lowSpur;
-  j["intN"] = s.intN; j["mtld"] = s.mtld; j["muxout"] = s.muxout;
+  j["intN"] = s.intN; j["mtld"] = s.mtld; j["fastBand"] = s.fastBand; j["muxout"] = s.muxout;
   j["morseText"] = s.morseText; j["wpm"] = s.wpm; j["morseGap"] = s.morseGap;
   j["dataMod"] = (int)s.dataMod; j["dataText"] = s.dataText; j["baud"] = s.baud; j["shift"] = s.shift;
   j["frameGap"] = s.frameGap; j["gapOff"] = s.gapOff;
@@ -128,12 +130,12 @@ void handleCommand(JsonDocument& d) {
 
   if (!strcmp(cmd, "set")) {
     RfState s = rf.state();
-    maybe(d["freq"], s.freq); maybe(d["power"], s.power); maybe(d["rfOn"], s.rfOn);
+    if (!d["freq"].isNull()) { double f = d["freq"]; if (f >= 35e6 && f <= 4.4e9) s.freq = f; } maybe(d["power"], s.power); maybe(d["rfOn"], s.rfOn);
     if (!d["mode"].isNull()) s.mode = (RfMode)d["mode"].as<int>();
     maybe(d["extRef"], s.extRef); maybe(d["extRefHz"], s.extRefHz);
     maybe(d["refDoubler"], s.refDoubler); maybe(d["refDiv2"], s.refDiv2);
     maybe(d["rCounter"], s.rCounter); maybe(d["mod"], s.mod); maybe(d["chargePump"], s.chargePump);
-    maybe(d["lowSpur"], s.lowSpur); maybe(d["intN"], s.intN); maybe(d["mtld"], s.mtld); maybe(d["muxout"], s.muxout);
+    maybe(d["lowSpur"], s.lowSpur); maybe(d["intN"], s.intN); maybe(d["mtld"], s.mtld); maybe(d["fastBand"], s.fastBand); maybe(d["muxout"], s.muxout);
     maybeStr(d["morseText"], s.morseText, sizeof(s.morseText));
     maybe(d["wpm"], s.wpm); maybe(d["morseGap"], s.morseGap);
     if (!d["dataMod"].isNull()) s.dataMod = (DataMod)d["dataMod"].as<int>();
@@ -185,6 +187,13 @@ void begin() {
                         "/ncsi.txt", "/connecttest.txt", "/redirect", "/fwlink", "/canonical.html"})
     server.on(p, HTTP_ANY, [](AsyncWebServerRequest* r) { redirectHome(r); });
 
+  // Everything at once for other programs (RF Analyzer's ADF Lab link): {"state":{...},"status":{...}}
+  server.on("/api/rf", HTTP_GET, [](AsyncWebServerRequest* r) {
+    String body = "{\"state\":" + stateJson() + ",\"status\":" + statusJson() + "}";
+    AsyncWebServerResponse* res = r->beginResponse(200, "application/json", body);
+    res->addHeader("Access-Control-Allow-Origin", "*");
+    r->send(res);
+  });
   server.on("/api/net", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "application/json", net.statusJson()); });
   server.on("/api/scan", HTTP_GET, [](AsyncWebServerRequest* r) {
     if (r->hasParam("start")) net.startScan();
@@ -208,11 +217,17 @@ void begin() {
   server.on("/update", HTTP_POST,
     [](AsyncWebServerRequest* r) {
       bool ok = !Update.hasError();
+      otaActive = false;
       r->send(200, "text/plain", ok ? "Update OK - rebooting" : "Update FAILED");
       if (ok) { rebootAt = true; rebootTime = millis() + 1500; }
     },
     [](AsyncWebServerRequest*, const String&, size_t index, uint8_t* data, size_t len, bool final) {
-      if (index == 0) Update.begin(UPDATE_SIZE_UNKNOWN);
+      if (index == 0) {
+        otaActive = true;                     // stop broadcasts and any running mode during the upload
+        RfState s = rf.state();
+        if (s.mode != RfMode::Carrier) { s.mode = RfMode::Carrier; rf.apply(s); }
+        Update.begin(UPDATE_SIZE_UNKNOWN);
+      }
       if (Update.isRunning()) Update.write(data, len);
       if (final) Update.end(true);
     });
@@ -229,6 +244,7 @@ void begin() {
 void loop() {
   static uint32_t lastStatus = 0, lastClean = 0;
   uint32_t now = millis();
+  if (otaActive) return;               // leave the CPU and network to the upload
   if (stateDirty) { stateDirty = false; if (ws.count()) ws.textAll(stateJson()); }
   if (now - lastStatus > 250) { lastStatus = now; if (ws.count() && ws.availableForWriteAll()) ws.textAll(statusJson()); }
   if (now - lastClean > 2000) { lastClean = now; ws.cleanupClients(); }

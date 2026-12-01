@@ -79,7 +79,7 @@ function renderState() {
   setVal('refSel', r.extRef ? 1 : 0); setVal('extRefHz', r.extRefHz / 1e6);
   setChk('refDoubler', r.refDoubler); setChk('refDiv2', r.refDiv2);
   setVal('rCounter', r.rCounter); setVal('mod', r.mod); setVal('chargePump', r.chargePump);
-  setVal('muxout', r.muxout); setChk('intN', r.intN); setChk('lowSpur', r.lowSpur); setChk('mtld', r.mtld);
+  setVal('muxout', r.muxout); setChk('intN', r.intN); setChk('lowSpur', r.lowSpur); setChk('mtld', r.mtld); setChk('fastBand', r.fastBand);
   renderPll();
 }
 
@@ -178,7 +178,7 @@ $('sweepStart_btn').onclick = () => setRf({ mode: MODES.sweep, sweepStart: num('
 $('pllApply').onclick = () => setRf({
   extRef: $('refSel').value === '1', extRefHz: num('extRefHz') * 1e6, refDoubler: $('refDoubler').checked, refDiv2: $('refDiv2').checked,
   rCounter: num('rCounter'), mod: num('mod'), chargePump: num('chargePump'), muxout: num('muxout'),
-  intN: $('intN').checked, lowSpur: $('lowSpur').checked, mtld: $('mtld').checked
+  intN: $('intN').checked, lowSpur: $('lowSpur').checked, mtld: $('mtld').checked, fastBand: $('fastBand').checked
 });
 $('ltRun').onclick = () => send({ cmd: 'locktest', f1: num('ltF1') * 1e6, f2: num('ltF2') * 1e6, runs: num('ltRuns') });
 

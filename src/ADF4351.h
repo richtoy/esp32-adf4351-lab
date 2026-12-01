@@ -40,6 +40,7 @@ struct AdfConfig {
   uint8_t  power = 0;         ///< Output power 0..3 (-4/-1/+2/+5 dBm)
   bool     rfEnable = true;   ///< RF output enable (R4 DB5)
   bool     mtld = false;      ///< Mute till lock detect (R4 DB10)
+  bool     fastBandSelect = true; ///< Fast VCO band select (R3 DB23, 500 kHz clock)
 };
 
 /// Result of solving for one output frequency.

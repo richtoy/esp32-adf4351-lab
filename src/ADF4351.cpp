@@ -87,9 +87,12 @@ AdfSolution ADF4351::solve(double fOut, const AdfConfig& c) {
   s.fOut = s.fVco / (1 << d);
   s.step = (c.intN ? s.fPfd : s.fPfd / mod) / (1 << d);
 
-  // Band select clock must be <= 125 kHz
-  uint32_t bsDiv = (uint32_t)ceil(s.fPfd / 125e3);
-  bsDiv = constrain(bsDiv, (uint32_t)1, (uint32_t)255);
+  // VCO band select runs on every R0 write and dominates retune time (~100-170 us
+  // measured with a 125 kHz band-select clock). Fast band-select mode (R3 DB23)
+  // allows up to 500 kHz with a divider <= 254; keep slow mode for low PFDs.
+  bool bsFast = c.fastBandSelect && s.fPfd > 500e3;
+  uint32_t bsDiv = (uint32_t)ceil(s.fPfd / (bsFast ? 500e3 : 125e3));
+  bsDiv = constrain(bsDiv, (uint32_t)1, (uint32_t)(bsFast ? 254 : 255));
 
   s.reg[0] = (in << 15) | (fr << 3) | 0;
   s.reg[1] = ((uint32_t)s.prescaler89 << 27) | (1UL << 15) | ((uint32_t)mod << 3) | 1;
@@ -100,7 +103,8 @@ AdfSolution ADF4351::solve(double fOut, const AdfConfig& c) {
              ((uint32_t)c.intN << 8) |                       // LDF: 1 = integer-N lock detect
              ((uint32_t)c.intN << 7) |                       // LDP: 6 ns (int) / 10 ns (frac)
              (1UL << 6) | 2;                                 // positive PD polarity (passive filter)
-  s.reg[3] = ((uint32_t)c.intN << 22) |                      // ABP 3 ns for integer-N
+  s.reg[3] = ((uint32_t)bsFast << 23) |                      // band select clock mode
+             ((uint32_t)c.intN << 22) |                      // ABP 3 ns for integer-N
              ((uint32_t)c.intN << 21) |                      // charge cancellation for integer-N
              (150UL << 3) | 3;                               // clock divider (unused, clock div off)
   s.reg[4] = (1UL << 23) | ((uint32_t)d << 20) | (bsDiv << 12) |

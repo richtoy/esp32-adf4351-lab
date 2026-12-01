@@ -25,7 +25,7 @@ enum class DataMod : uint8_t {
 };
 
 struct RfState {
-  uint32_t version = 1;
+  uint32_t version = 2;
 
   // --- carrier ---
   double   freq = 433920000.0;   ///< Requested output frequency, Hz
@@ -44,6 +44,7 @@ struct RfState {
   bool     lowSpur = false;      ///< Low-spur mode (dithering) instead of low-noise mode
   bool     intN = false;         ///< Integer-N mode (FRAC forced to 0)
   bool     mtld = false;         ///< Mute RF until lock detect
+  bool     fastBand = true;       ///< Fast VCO band select (shorter retune gap)
   uint8_t  muxout = 6;           ///< MUXOUT: 0 tri-state, 1 DVDD, 2 DGND, 3 R counter, 4 N divider, 5 analog LD, 6 digital LD
 
   // --- Morse ---

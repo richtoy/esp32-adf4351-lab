@@ -141,6 +141,7 @@ AdfConfig RfEngine::config(const RfState& s, uint8_t power, bool rfEn) const {
   c.power = power;
   c.rfEnable = rfEn;
   c.mtld = s.mtld;
+  c.fastBandSelect = s.fastBand;
   return c;
 }
 

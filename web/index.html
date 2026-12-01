@@ -180,11 +180,12 @@
       <label>Charge pump <select id="chargePump"></select></label>
       <label>MUXOUT <select id="muxout">
         <option value="0">Three-state</option><option value="1">DVDD (high)</option><option value="2">DGND (low)</option>
-        <option value="3">R counter output</option><option value="4">N divider output</option>
+        <option value="3">R counter output</option><option value="4">N divider output (disturbs lock at low PFD)</option>
         <option value="5">Analog lock detect</option><option value="6">Digital lock detect</option></select></label>
       <label class="inline"><input type="checkbox" id="intN"> Integer-N mode</label>
       <label class="inline"><input type="checkbox" id="lowSpur"> Low-spur mode (dither)</label>
       <label class="inline"><input type="checkbox" id="mtld"> Mute till lock detect</label>
+      <label class="inline"><input type="checkbox" id="fastBand"> Fast VCO band select</label>
     </div>
     <div class="row"><button id="pllApply">Apply PLL settings</button></div>
     <div class="mono muted" id="muxInfo"></div>
