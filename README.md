@@ -20,6 +20,8 @@ What it can do:
 
 **[User manual with screenshots →](docs/USER_MANUAL.md)**
 
+**[System overview and test report →](docs/SYSTEM_OVERVIEW_AND_TESTS.md)**: how the boards, PC and SDRs connect, and every test result.
+
 ![ADF Lab web page: Data tab](docs/screenshots/web-data.jpg)
 
 It uses the same Wi-Fi setup as SigGen: a hotspot with captive portal, or it joins
