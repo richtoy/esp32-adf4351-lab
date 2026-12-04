@@ -2,7 +2,8 @@
 
 ADF Lab turns an ESP32 T-Display and an ADF4351 synthesiser board into a small RF
 teaching transmitter (35 MHz – 4.4 GHz). You control it from a web page and watch
-what it sends on a HackRF with RF Analyzer's **LAB** mode.
+what it sends on a HackRF (or an RTL-SDR, below about 1.7 GHz) with RF Analyzer's
+**LAB** mode, or measure it with its **SA** (spectrum analyser) mode.
 
 ```
  T-Display ── SPI ──► ADF4351 board ── coax ──► 30–40 dB attenuator ──► HackRF ── USB ──► PC: RF Analyzer
@@ -262,6 +263,23 @@ The **Measure** tab, on the left, analyses the spectrum:
   channels it has seen.
 
 Time resolution is one spectrum frame, so dwell times under about 100 ms read long.
+
+### SA mode (levels in dBm, close-in spectrum)
+
+**SA** turns RF Analyzer into a spectrum analyser: type a centre and span, and it
+chooses how to measure (a zoom FFT for narrow spans, a sweep for wide ones, power
+against time in zero span). Its full description is in RF Analyzer's
+[Windows README](https://github.com/richtoy/RFAnalyzer/blob/master/windows/README.md#sa-mode-spectrum-analyser).
+With ADF Lab:
+
+- **Output level in dBm**: send a carrier, put marker 1 on it (*Marker 1 → peak*), enter
+  the ADF Lab power (−4 dBm by default) and the attenuation (20 dB on the test bench),
+  and press *Calibrate on marker 1*. On the bench this gave −24.2 dBm on the marker and
+  −24.3 dBm as channel power. The calibration holds only at the gain it was made at.
+- **The PLL close up**: a 10 kHz span resolves the carrier to a few hertz (RBW 5.8 Hz
+  on the RTL-SDR), and the marker's **Count** box reads its frequency to a few hertz.
+- **Data and hopping**: max hold on trace 2 shows the whole FSK or hop band; a limit
+  mask in dBc checks how much falls outside the channel.
 
 ## 6. Troubleshooting
 

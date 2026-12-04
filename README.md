@@ -2,7 +2,7 @@
 
 A LilyGO/TTGO T-Display drives an ADF4351 synthesiser board (35 MHz – 4.4 GHz)
 and turns it into an RF teaching transmitter. You control it from a web page,
-and watch the result on a HackRF with RF Analyzer.
+and watch the result on a HackRF or an RTL-SDR with RF Analyzer.
 
 What it can do:
 - **Carrier**: any frequency 35 MHz – 4.4 GHz, four power levels. The page shows
@@ -27,7 +27,7 @@ What it can do:
 It uses the same Wi-Fi setup as SigGen: a hotspot with captive portal, or it joins
 your network as **http://adflab.local**.
 
-Status: tested on hardware with a HackRF and RF Analyzer's LAB mode (December 2026).
+Status: tested on hardware with a HackRF and an RTL-SDR in RF Analyzer's LAB and SA modes (December 2026).
 Every mode works; 2-FSK, 4-FSK, OOK, 4-ASK frames and Morse decode cleanly.
 
 ## Using the web page
