@@ -62,6 +62,11 @@ Always connect by coax through **30–40 dB of fixed attenuation**, and never us
 antennas. That also keeps you legal: the output is a square-ish wave full of
 harmonics.
 
+Use only the two RF output sockets. **Never connect the third socket, MCLK, to a
+receiver**: it belongs to the reference clock, not to the RF output, and the
+power setting and RF OFF have no effect on it. Connecting the third socket
+directly to a HackRF destroyed its input amplifier.
+
 ## Wiring
 
 The ADF4351 board's 2×5 box header: PDR, LD, MUX, CLK, DAT, LE, GND, CE, 3V3, GND.

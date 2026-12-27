@@ -30,6 +30,9 @@ Wiring, building and a list of experiments are in the [README](../README.md).
   Always connect by coax through **30–40 dB of attenuation**. (The test bench used
   for these screenshots had 20 dB with the ADF set to −4 dBm, which gave about
   −36 dBFS on the HackRF.)
+- Use only the two RF output sockets. **Never connect the third socket, MCLK, to a
+  receiver.** It carries the reference clock, and *RF OFF* does not switch it off.
+  Connecting it directly to a HackRF destroyed the HackRF's input amplifier.
 - Never fit antennas. The output is a square wave full of harmonics, and most of
   the range is not licence-free.
 
