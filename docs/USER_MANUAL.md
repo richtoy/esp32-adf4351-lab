@@ -218,8 +218,9 @@ The screen has four pages: **Network** (with a Wi-Fi QR code in hotspot mode),
 ## 5. Watching it in RF Analyzer
 
 Use the Windows version from
-[richtoy/RFAnalyzer](https://github.com/richtoy/RFAnalyzer) (`windows/`). Choose the
-HackRF, tune to the ADF Lab carrier frequency, and choose **LAB** mode.
+[richtoy/RFAnalyzer](https://github.com/richtoy/RFAnalyzer) (`windows/`). It is now
+called **Etherlark**, as the pictures show. Choose the HackRF or the RTL-SDR (used in
+the pictures), tune to the ADF Lab carrier frequency, and choose **LAB** mode.
 
 ### LAB mode
 
